@@ -491,3 +491,48 @@
   }
 }
 
+
+/* FORCE THREE PRICING CARDS SIDE BY SIDE */
+
+.billing-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 22px;
+  align-items: stretch;
+}
+
+.billing-card {
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+
+.billing-card .plan-features {
+  flex: 1;
+}
+
+.plan-savings {
+  color: #67e8f9;
+  font-size: 12px;
+  font-weight: 700;
+  margin: 10px 0 15px;
+}
+
+/* Keep all three cards in one row on desktop and tablet */
+@media (min-width: 601px) {
+  .billing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  }
+
+  .billing-card.featured {
+    grid-column: auto !important;
+  }
+}
+
+/* Stack cards only on small mobile screens */
+@media (max-width: 600px) {
+  .billing-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
