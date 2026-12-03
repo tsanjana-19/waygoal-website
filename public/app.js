@@ -427,6 +427,7 @@ function makeTasks(profile) {
   });
 }
 
+// ADAPTIVE PLANNING (rule-based; reacts to student updates, not machine-learning)
 
 // PROGRESS TRACKING
 
@@ -548,7 +549,22 @@ function renderTasks() {
     tag.textContent = task.tag;
 
     row.append(checkbox, content, tag);
+
+    const practiceButton = document.createElement("button");
+    practiceButton.type = "button";
+    practiceButton.className = "task-practice-btn";
+    practiceButton.textContent = task.practiceAdded
+      ? "Extra practice added"
+      : "Need more practice?";
+    practiceButton.disabled = Boolean(task.practiceAdded);
+    practiceButton.addEventListener("click", () => addPracticeTask(taskIndex));
+
     list.appendChild(row);
+
+    const taskActions = document.createElement("div");
+    taskActions.className = "task-actions";
+    taskActions.appendChild(practiceButton);
+    list.appendChild(taskActions);
   });
 
   // WEEK COMPLETION STATUS
@@ -581,32 +597,200 @@ function addRescheduleButton() {
   heading.appendChild(button);
 }
 
-function reschedulePendingTasks() {
+function getFutureStudyDates(profile, start = todayDate()) {
+  const dates = [];
+  const end = getPlanEndDate(profile, start);
+
+  for (let date = new Date(start); date <= end; date = addDays(date, 1)) {
+    if (isStudyDay(date, profile) && studyHoursOn(date, profile) > 0) {
+      dates.push(localDate(date));
+    }
+  }
+
+  return dates;
+}
+
+function replanPendingTasks(showMessage = true) {
   const pending = tasks.filter(task => !task.done);
 
   if (!pending.length) {
-    alert("All your tasks are completed!");
-    return;
+    if (showMessage) alert("All your tasks are completed!");
+    return false;
   }
 
-  const dates = getStudyDates(currentProfile, todayDate(), pending.length);
+  let dates;
+
+  try {
+    dates = getFutureStudyDates(currentProfile, todayDate());
+  } catch (error) {
+    alert(error.message);
+    return false;
+  }
 
   if (dates.length < pending.length) {
-    alert("Could not find enough available study days to reschedule.");
-    return;
+    alert(
+      `There are ${pending.length} unfinished tasks but only ${dates.length} available study days before your deadline. Increase your study days/hours or extend your target date.`
+    );
+    return false;
   }
 
   pending.forEach((task, index) => {
-    task.date = dates[index];
-    task.tag = `DAY ${task.dayNumber} · ${formatDate(dates[index])}`;
+    const date = dates[index];
+    const hours = studyHoursOn(parseDate(date), currentProfile);
+
+    task.date = date;
+    task.hours = hours;
+    task.tag = `DAY ${task.dayNumber} · ${formatDate(date)}`;
+    task.description = task.description.replace(
+      /Suggested time:.*?Total:.*?hours\./,
+      `Suggested time: ${timePlan(hours)} Total: ${hours} hours.`
+    );
   });
 
   currentWeek = 0;
-
   renderTasks();
   updateProgress();
 
-  alert("Your unfinished tasks have been rescheduled.");
+  if (showMessage) {
+    alert("Your unfinished tasks have been reorganized around your current schedule and deadline.");
+  }
+
+  return true;
+}
+
+function reschedulePendingTasks() {
+  replanPendingTasks(true);
+}
+
+function addPracticeTask(taskIndex) {
+  const task = tasks[taskIndex];
+
+  if (!task || task.practiceAdded) {
+    alert("An extra practice task has already been added for this topic.");
+    return;
+  }
+
+  task.practiceAdded = true;
+
+  const practiceTask = {
+    title: `Extra practice: ${task.title}`,
+    description: `Spend another session strengthening this topic. ${task.description}`,
+    tag: "",
+    date: task.date,
+    dayNumber: task.dayNumber + 1,
+    hours: task.hours || Number(currentProfile.hoursPerDay || 2),
+    done: false,
+    isExtraPractice: true
+  };
+
+  tasks.splice(taskIndex + 1, 0, practiceTask);
+
+  tasks.forEach((item, index) => {
+    item.dayNumber = index + 1;
+    if (item.date) item.tag = `DAY ${item.dayNumber} · ${formatDate(item.date)}`;
+  });
+
+  if (replanPendingTasks(false)) {
+    alert("Extra practice added. Your remaining roadmap has been adjusted.");
+  } else {
+    tasks.splice(taskIndex + 1, 1);
+    task.practiceAdded = false;
+    tasks.forEach((item, index) => {
+      item.dayNumber = index + 1;
+    });
+    renderTasks();
+    updateProgress();
+  }
+}
+
+function addAdaptiveControls() {
+  if (document.getElementById("adaptiveControls")) return;
+
+  const heading = document.querySelector(".roadmap-title");
+  if (!heading) return;
+
+  const panel = document.createElement("section");
+  panel.id = "adaptiveControls";
+  panel.className = "adaptive-controls";
+
+  const title = document.createElement("h4");
+  title.textContent = "Adapt your roadmap";
+
+  const intro = document.createElement("p");
+  intro.textContent =
+    "Update your available study time or deadline. WayGoal will reorganize unfinished tasks without removing completed work.";
+
+  const hoursLabel = document.createElement("label");
+  hoursLabel.textContent = "Daily study hours";
+
+  const hoursInput = document.createElement("input");
+  hoursInput.type = "number";
+  hoursInput.id = "adaptiveHoursInput";
+  hoursInput.min = "0.5";
+  hoursInput.max = "16";
+  hoursInput.step = "0.5";
+  hoursInput.value = currentProfile.hoursPerDay || 2;
+  hoursLabel.appendChild(hoursInput);
+
+  const deadlineLabel = document.createElement("label");
+  deadlineLabel.textContent = "Target deadline";
+
+  const deadlineInput = document.createElement("input");
+  deadlineInput.type = "date";
+  deadlineInput.id = "adaptiveDeadlineInput";
+  deadlineInput.value = currentProfile.targetDate || "";
+  deadlineLabel.appendChild(deadlineInput);
+
+  const updateButton = document.createElement("button");
+  updateButton.type = "button";
+  updateButton.className = "primary-btn";
+  updateButton.textContent = "Update my schedule";
+
+  updateButton.addEventListener("click", () => {
+    const hours = Number(hoursInput.value);
+    const deadline = deadlineInput.value;
+
+    if (!Number.isFinite(hours) || hours < 0.5 || hours > 16) {
+      alert("Enter daily study hours between 0.5 and 16.");
+      return;
+    }
+
+    if (deadline) {
+      const selectedDate = parseDate(deadline);
+      if (selectedDate < todayDate()) {
+        alert("Choose a deadline that is today or in the future.");
+        return;
+      }
+    }
+
+    const oldHours = currentProfile.hoursPerDay;
+    const oldDeadline = currentProfile.targetDate;
+
+    currentProfile.hoursPerDay = String(hours);
+    currentProfile.targetDate = deadline;
+
+    if (!replanPendingTasks(false)) {
+      currentProfile.hoursPerDay = oldHours;
+      currentProfile.targetDate = oldDeadline;
+      return;
+    }
+
+    document.getElementById("statHours").textContent = `${hours} hrs/day`;
+    document.getElementById("statDuration").textContent = deadline
+      ? `Until ${formatDate(deadline)}`
+      : (currentProfile.duration || "Flexible");
+
+    alert("Your schedule has been updated. Completed tasks have been kept.");
+  });
+
+  const adaptButton = document.createElement("button");
+  adaptButton.type = "button";
+  adaptButton.className = "outline-btn";
+  adaptButton.textContent = "Replan unfinished tasks now";
+  adaptButton.addEventListener("click", () => replanPendingTasks(true));
+
+  panel.append(title, intro, hoursLabel, deadlineLabel, updateButton, adaptButton);
+  heading.insertAdjacentElement("afterend", panel);
 }
 
 
@@ -667,6 +851,7 @@ form.addEventListener("submit", async e => {
 
     renderTasks();
     addRescheduleButton();
+    addAdaptiveControls();
 
     const firstName = (currentProfile.name || "there").trim().split(/\s+/)[0];
 
@@ -729,3 +914,4 @@ document.getElementById("resetProgress").addEventListener("click", () => {
   renderTasks();
   updateProgress();
 });
+
