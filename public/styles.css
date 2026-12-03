@@ -536,3 +536,70 @@
     grid-template-columns: 1fr !important;
   }
 }
+
+/* WEEK-BY-WEEK ROADMAP */
+
+.week-summary {
+  margin: 20px 0 12px;
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: rgba(37, 99, 235, 0.12);
+  border: 1px solid rgba(103, 232, 249, 0.18);
+}
+
+.week-summary p {
+  margin: 0;
+  color: #aab6d2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.week-navigation {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin: 15px 0 22px;
+  padding: 15px;
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 12px;
+  background: rgba(19, 31, 67, 0.8);
+}
+
+.week-navigation strong {
+  color: #ffffff;
+  font-size: 15px;
+  white-space: nowrap;
+}
+
+.week-navigation button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.week-navigation button {
+  cursor: pointer;
+}
+
+.week-navigation button:not(:disabled):hover {
+  border-color: #67e8f9;
+}
+
+#rescheduleBtn {
+  margin-left: auto;
+}
+
+@media (max-width: 500px) {
+  .week-navigation {
+    flex-wrap: wrap;
+  }
+
+  .week-navigation button {
+    font-size: 11px;
+  }
+
+  #rescheduleBtn {
+    margin: 10px 0;
+  }
+}
+
