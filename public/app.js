@@ -8,6 +8,9 @@ const sideSteps = [...document.querySelectorAll(".side-step")];
 let currentStep = 0;
 let currentProfile = {};
 let tasks = [];
+let currentWeek = 0;
+
+// FORM NAVIGATION
 
 function showStep(index) {
   currentStep = index;
@@ -61,12 +64,14 @@ document.getElementById("documents").addEventListener("change", e => {
     : "PDF, DOC, DOCX, JPG or PNG · Up to 10 MB per file";
 });
 
+
 // DATE HELPERS
 
 function localDate(date) {
   const y = date.getFullYear();
   const m = String(date.getMonth() + 1).padStart(2, "0");
   const d = String(date.getDate()).padStart(2, "0");
+
   return `${y}-${m}-${d}`;
 }
 
@@ -74,12 +79,14 @@ function parseDate(value) {
   if (!value) return null;
 
   const [y, m, d] = value.split("-").map(Number);
+
   return new Date(y, m - 1, d, 12);
 }
 
 function addDays(date, count) {
   const result = new Date(date);
   result.setDate(result.getDate() + count);
+
   return result;
 }
 
@@ -95,8 +102,10 @@ function formatDate(value) {
 
 function todayDate() {
   const now = new Date();
+
   return new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12);
 }
+
 
 // SCHEDULE PERSONALIZATION
 
@@ -161,6 +170,7 @@ function getPlanEndDate(profile, start) {
 
 function getStudyDates(profile, start = todayDate(), requiredCount = null) {
   const dates = [];
+
   const end = requiredCount
     ? addDays(start, Math.max(30, requiredCount * 3))
     : getPlanEndDate(profile, start);
@@ -175,6 +185,7 @@ function getStudyDates(profile, start = todayDate(), requiredCount = null) {
 
   return dates;
 }
+
 
 // LEARNING STYLE
 
@@ -204,6 +215,7 @@ function timePlan(hours) {
 
   return `${learning} min learning, ${practice} min practice and ${revision} min revision.`;
 }
+
 
 // GOAL-SPECIFIC TASKS
 
@@ -306,6 +318,7 @@ function getTaskLibrary(profile) {
   ];
 }
 
+
 // DAILY ROADMAP GENERATOR
 
 function makeTasks(profile) {
@@ -321,6 +334,7 @@ function makeTasks(profile) {
   const difficulties = profile.difficulties || "";
   const studyTime = profile.studyTime || "Flexible";
   const level = profile.level || "Intermediate";
+
   const academicInfo = [
     profile.degree,
     profile.department,
@@ -413,6 +427,7 @@ function makeTasks(profile) {
   });
 }
 
+
 // PROGRESS TRACKING
 
 function updateProgress() {
@@ -421,6 +436,7 @@ function updateProgress() {
 
   document.getElementById("progressPercent").textContent = `${pct}%`;
   document.getElementById("progressBar").style.width = `${pct}%`;
+
   document.getElementById("progressCircle").style.background =
     `conic-gradient(#8b5cf6 ${pct * 3.6}deg,#29345b 0deg)`;
 
@@ -428,11 +444,82 @@ function updateProgress() {
     `${done} of ${tasks.length} daily tasks completed.`;
 }
 
+
+// WEEK-BY-WEEK ROADMAP DISPLAY
+
 function renderTasks() {
   const list = document.getElementById("taskList");
   list.innerHTML = "";
 
-  tasks.forEach((task, index) => {
+  if (!tasks.length) {
+    list.textContent = "No roadmap tasks are available.";
+    return;
+  }
+
+  const tasksPerWeek = 7;
+  const totalWeeks = Math.ceil(tasks.length / tasksPerWeek);
+
+  currentWeek = Math.min(currentWeek, totalWeeks - 1);
+  currentWeek = Math.max(currentWeek, 0);
+
+  const startIndex = currentWeek * tasksPerWeek;
+  const endIndex = Math.min(startIndex + tasksPerWeek, tasks.length);
+  const weeklyTasks = tasks.slice(startIndex, endIndex);
+
+  // WEEK SUMMARY
+
+  const summary = document.createElement("div");
+  summary.className = "week-summary";
+
+  const summaryText = document.createElement("p");
+  summaryText.textContent =
+    `Showing ${weeklyTasks.length} tasks · ${tasks[startIndex].tag} to ${tasks[endIndex - 1].tag}`;
+
+  summary.appendChild(summaryText);
+  list.appendChild(summary);
+
+  // WEEK NAVIGATION
+
+  const navigation = document.createElement("div");
+  navigation.className = "week-navigation";
+
+  const previousButton = document.createElement("button");
+  previousButton.type = "button";
+  previousButton.className = "outline-btn";
+  previousButton.textContent = "← Previous Week";
+  previousButton.disabled = currentWeek === 0;
+
+  previousButton.addEventListener("click", () => {
+    if (currentWeek > 0) {
+      currentWeek--;
+      renderTasks();
+    }
+  });
+
+  const weekLabel = document.createElement("strong");
+  weekLabel.textContent = `Week ${currentWeek + 1} of ${totalWeeks}`;
+
+  const nextButton = document.createElement("button");
+  nextButton.type = "button";
+  nextButton.className = "outline-btn";
+  nextButton.textContent = "Next Week →";
+  nextButton.disabled = currentWeek >= totalWeeks - 1;
+
+  nextButton.addEventListener("click", () => {
+    if (currentWeek < totalWeeks - 1) {
+      currentWeek++;
+      renderTasks();
+    }
+  });
+
+  navigation.append(previousButton, weekLabel, nextButton);
+  list.appendChild(navigation);
+
+  // DISPLAY ONLY THE SELECTED WEEK
+
+  weeklyTasks.forEach((task, index) => {
+    const taskIndex = startIndex + index;
+
     const row = document.createElement("label");
     row.className = `task ${task.done ? "done" : ""}`;
 
@@ -441,7 +528,7 @@ function renderTasks() {
     checkbox.checked = task.done;
 
     checkbox.addEventListener("change", () => {
-      tasks[index].done = checkbox.checked;
+      tasks[taskIndex].done = checkbox.checked;
       row.classList.toggle("done", checkbox.checked);
       updateProgress();
     });
@@ -463,7 +550,19 @@ function renderTasks() {
     row.append(checkbox, content, tag);
     list.appendChild(row);
   });
+
+  // WEEK COMPLETION STATUS
+
+  const completedThisWeek = weeklyTasks.filter(task => task.done).length;
+
+  const weekProgress = document.createElement("p");
+  weekProgress.className = "small-note";
+  weekProgress.textContent =
+    `${completedThisWeek} of ${weeklyTasks.length} tasks completed this week.`;
+
+  list.appendChild(weekProgress);
 }
+
 
 // RESCHEDULE UNFINISHED TASKS
 
@@ -502,11 +601,14 @@ function reschedulePendingTasks() {
     task.tag = `DAY ${task.dayNumber} · ${formatDate(dates[index])}`;
   });
 
+  currentWeek = 0;
+
   renderTasks();
   updateProgress();
 
   alert("Your unfinished tasks have been rescheduled.");
 }
+
 
 // GENERATE ROADMAP AND SAVE PROFILE
 
@@ -527,6 +629,7 @@ form.addEventListener("submit", async e => {
 
   try {
     tasks = makeTasks(currentProfile);
+    currentWeek = 0;
   } catch (err) {
     alert(err.message);
     return;
@@ -571,6 +674,7 @@ form.addEventListener("submit", async e => {
       `Your roadmap, ${firstName}, starts here.`;
 
     const target = currentProfile.target || currentProfile.goal;
+
     const deadline = currentProfile.targetDate
       ? ` Your target date is ${formatDate(currentProfile.targetDate)}.`
       : "";
@@ -590,13 +694,13 @@ form.addEventListener("submit", async e => {
     document.getElementById("heroGoal").textContent = target;
 
     document.querySelector(".roadmap-title h3").textContent =
-      "Your day-by-day roadmap";
+      "Your week-by-week roadmap";
 
     document.getElementById("dashboard").classList.remove("hidden");
     document.getElementById("dashboard").scrollIntoView({ behavior: "smooth" });
 
     document.querySelector(".disclaimer").textContent =
-      "This roadmap uses a personalized rule-based planning system. Uploaded academic documents are stored but their contents are not yet automatically extracted. Review the plan and adjust it as your progress or schedule changes.";
+      "Your complete roadmap is organised week by week. Only the selected week's daily tasks are displayed at a time. Your overall progress includes all tasks. This roadmap uses a personalized rule-based planning system. Uploaded academic documents are stored but their contents are not yet automatically extracted. Review the plan and adjust it as your progress or schedule changes.";
 
     updateProgress();
 
@@ -608,6 +712,7 @@ form.addEventListener("submit", async e => {
   }
 });
 
+
 // EDIT INPUTS
 
 document.getElementById("editBtn").addEventListener("click", () => {
@@ -615,6 +720,7 @@ document.getElementById("editBtn").addEventListener("click", () => {
   document.getElementById("setup").scrollIntoView({ behavior: "smooth" });
   showStep(0);
 });
+
 
 // RESET PROGRESS
 
