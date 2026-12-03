@@ -603,3 +603,71 @@
   }
 }
 
+/* ADAPTIVE ROADMAP CONTROLS */
+
+.adaptive-controls {
+  margin: 22px 0;
+  padding: 20px;
+  background: rgba(19, 31, 67, 0.85);
+  border: 1px solid rgba(103, 232, 249, 0.2);
+  border-radius: 14px;
+}
+
+.adaptive-controls h4 {
+  margin: 0 0 8px;
+  color: #fff;
+}
+
+.adaptive-controls p {
+  color: #aab6d2;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.adaptive-controls label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 14px 0;
+  color: #dbeafe;
+  font-size: 13px;
+}
+
+.adaptive-controls input {
+  width: 100%;
+  max-width: 320px;
+  padding: 11px;
+  border-radius: 8px;
+  border: 1px solid #34446b;
+  background: #080d27;
+  color: white;
+}
+
+.adaptive-controls button {
+  margin: 8px 8px 0 0;
+}
+
+.task-actions {
+  margin: -8px 0 16px 42px;
+}
+
+.task-practice-btn {
+  padding: 7px 12px;
+  border: 1px solid rgba(103, 232, 249, 0.35);
+  border-radius: 8px;
+  background: rgba(37, 99, 235, 0.12);
+  color: #67e8f9;
+  cursor: pointer;
+  font-size: 12px;
+}
+
+.task-practice-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (max-width: 600px) {
+  .adaptive-controls {
+    padding: 15px;
+  }
+}
